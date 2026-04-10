@@ -15,14 +15,70 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
     
     public bool IsReadOnly => false;
 
-    public ICollection<TKey> Keys => throw new NotImplementedException();
-    public ICollection<TValue> Values => throw new NotImplementedException();
-    
-    
+    public ICollection<TKey> Keys
+    {
+        get
+        {
+            var keys = new List<TKey>(Count);
+            foreach (var entry in InOrder())
+                keys.Add(entry.Key);
+            return keys;
+        }
+    }
+
+    public ICollection<TValue> Values
+    {
+        get
+        {
+            var values = new List<TValue>(Count);
+            foreach (var entry in InOrder())
+                values.Add(entry.Value);
+            return values;
+        }
+    }
+
     public virtual void Add(TKey key, TValue value)
     {
-        throw new NotImplementedException(
-            "Implement standard BST add logic using <CreateNode(key, value)> and OnNodeAdded(newNode)");
+        TNode newNode = CreateNode(key, value);
+
+        if (Root == null)
+        {
+            Root = newNode;
+            Count++;
+            OnNodeAdded(newNode);
+            return;
+        }
+
+        TNode current = Root!;
+        TNode? parent = null;
+        int cmp = 0;
+
+        while (current != null)
+        {
+            parent = current;
+            cmp = Comparer.Compare(key, current.Key);
+
+            if (cmp == 0)
+            {
+                current.Value = value;
+                return;
+            }
+
+            current = cmp < 0 ? current.Left : current.Right;
+        }
+
+        if (cmp < 0)
+        {
+            parent!.Left = newNode;
+        }
+        else
+        {
+            parent!.Right = newNode;
+        }
+
+        newNode.Parent = parent;
+        Count++;
+        OnNodeAdded(newNode);
     }
 
     
@@ -39,7 +95,39 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
     
     protected virtual void RemoveNode(TNode node)
     {
-        throw new NotImplementedException("Implement standard BST delete logic using Transplant helper");
+        TNode? parent = node.Parent;
+
+        if (node.Left == null)
+        {
+            Transplant(node, node.Right);
+            OnNodeRemoved(parent, node.Right);
+        }
+        else if (node.Right == null)
+        {
+            Transplant(node, node.Left);
+            OnNodeRemoved(parent, node.Left);
+        }
+        else
+        {
+            TNode minimal = node.Right;
+            while (minimal.Left != null)
+                minimal = minimal.Left;
+
+            TNode? minimalParent = minimal.Parent;
+
+            if (minimalParent != node)
+            {
+                Transplant(minimal, minimal.Right);
+                minimal.Right = node.Right;
+                node.Right!.Parent = minimal;
+            }
+
+            Transplant(node, minimal);
+            minimal.Left = node.Left;
+            node.Left!.Parent = minimal;
+
+            OnNodeRemoved(parent, minimal);
+        }
     }
 
     public virtual bool ContainsKey(TKey key) => FindNode(key) != null;
@@ -99,34 +187,66 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
 
     protected void RotateLeft(TNode x)
     {
-        throw new NotImplementedException();
+        if (x?.Right == null) {
+            Console.WriteLine("Right child null");
+            return;
+        }
+
+        TNode y = x.Right;
+        x.Right = y.Left;
+        if (y.Left != null) y.Left.Parent = x;
+
+        y.Parent = x.Parent;
+        if (x.Parent == null)
+            Root = y;
+        else if (x.IsLeftChild)
+            x.Parent.Left = y;
+        else
+            x.Parent.Right = y;
+
+        y.Left = x;
+        x.Parent = y;
     }
 
     protected void RotateRight(TNode y)
     {
-        throw new NotImplementedException();
+        if (y?.Left == null) {
+            Console.WriteLine("Right child null");
+            return;
+        }
+
+        TNode x = y.Left!;
+        y.Left = x.Right;
+        if (x.Right != null) x.Right.Parent = y;
+
+        x.Parent = y.Parent;
+        if (y.Parent == null)
+            Root = x;
+        else if (y.IsLeftChild)
+            y.Parent.Left = x;
+        else
+            y.Parent.Right = x;
+
+        x.Right = y;
+        y.Parent = x;
     }
     
     protected void RotateBigLeft(TNode x)
     {
-        throw new NotImplementedException();
+        RotateRight(x.Left!);
+        RotateLeft(x);
     }
-    
+
     protected void RotateBigRight(TNode y)
     {
-        throw new NotImplementedException();
+        RotateLeft(y.Right!);
+        RotateRight(y);
     }
-    
-    protected void RotateDoubleLeft(TNode x)
-    {
-        throw new NotImplementedException();
-    }
-    
-    protected void RotateDoubleRight(TNode y)
-    {
-        throw new NotImplementedException();
-    }
-    
+
+    protected void RotateDoubleLeft(TNode x) => RotateBigLeft(x);
+
+    protected void RotateDoubleRight(TNode y) => RotateBigRight(y);
+
     protected void Transplant(TNode u, TNode? v)
     {
         if (u.Parent == null)
@@ -144,21 +264,14 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
         v?.Parent = u.Parent;
     }
     #endregion
-    
-    public IEnumerable<TreeEntry<TKey, TValue>>  InOrder() => InOrderTraversal(Root);
-    
-    private IEnumerable<TreeEntry<TKey, TValue>>  InOrderTraversal(TNode? node)
-    {
-        if (node == null) {  yield break; }
-        throw new NotImplementedException();
-    }
-    
-    public IEnumerable<TreeEntry<TKey, TValue>>  PreOrder() => throw new NotImplementedException();
-    public IEnumerable<TreeEntry<TKey, TValue>>  PostOrder() => throw new NotImplementedException();
-    public IEnumerable<TreeEntry<TKey, TValue>>  InOrderReverse() => throw new NotImplementedException();
-    public IEnumerable<TreeEntry<TKey, TValue>>  PreOrderReverse() => throw new NotImplementedException();
-    public IEnumerable<TreeEntry<TKey, TValue>>  PostOrderReverse() => throw new NotImplementedException();
-    
+
+    public IEnumerable<TreeEntry<TKey, TValue>> InOrder() => new TreeIterator(Root, TraversalStrategy.InOrder);
+    public IEnumerable<TreeEntry<TKey, TValue>> PreOrder() => new TreeIterator(Root, TraversalStrategy.PreOrder);
+    public IEnumerable<TreeEntry<TKey, TValue>> PostOrder() => new TreeIterator(Root, TraversalStrategy.PostOrder);
+    public IEnumerable<TreeEntry<TKey, TValue>> InOrderReverse() => new TreeIterator(Root, TraversalStrategy.InOrderReverse);
+    public IEnumerable<TreeEntry<TKey, TValue>> PreOrderReverse() => new TreeIterator(Root, TraversalStrategy.PreOrderReverse);
+    public IEnumerable<TreeEntry<TKey, TValue>> PostOrderReverse() => new TreeIterator(Root, TraversalStrategy.PostOrderReverse);
+
     /// <summary>
     /// Внутренний класс-итератор. 
     /// Реализует паттерн Iterator вручную, без yield return (ban).
@@ -167,51 +280,198 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
         IEnumerable<TreeEntry<TKey, TValue>>,
         IEnumerator<TreeEntry<TKey, TValue>>
     {
-        // probably add something here
-        private readonly TraversalStrategy _strategy; // or make it template parameter?
-        
-        public IEnumerator<TreeEntry<TKey, TValue>> GetEnumerator() => this;
-        IEnumerator IEnumerable.GetEnumerator() => this;
-        
-        public TreeEntry<TKey, TValue> Current => throw new NotImplementedException();
-        object IEnumerator.Current => Current;
-        
-        
-        public bool MoveNext()
+        private readonly TNode? _root;
+        private readonly TraversalStrategy _strategy;
+        private readonly bool _reverse;
+        private TNode? _currentNode;
+        private TNode? _prevNode;
+        private TreeEntry<TKey, TValue> _entry;
+
+        public TreeIterator(TNode? root, TraversalStrategy strategy)
         {
-            if (_strategy == TraversalStrategy.InOrder)
+            _root = root;
+            _strategy = strategy;
+            _currentNode = _root;
+            _prevNode = null;
+            _entry = default;
+
+            switch (_strategy)
             {
-                throw new NotImplementedException();
+                case TraversalStrategy.InOrder:
+                    _reverse = false;
+                    break;
+                case TraversalStrategy.InOrderReverse:
+                    _reverse = true;
+                    break;
+                case TraversalStrategy.PreOrder:
+                    _reverse = false;
+                    break;
+                case TraversalStrategy.PreOrderReverse:
+                    _reverse = true;
+                    break;
+                case TraversalStrategy.PostOrder:
+                    _reverse = false;
+                    break;
+                case TraversalStrategy.PostOrderReverse:
+                    _reverse = true;
+                    break;
+                default:
+                    _reverse = false;
+                    break;
             }
-            throw new NotImplementedException("Strategy not implemented");
-        }
-        
-        public void Reset()
-        {
-            throw new NotImplementedException();
         }
 
-        
+        public TreeEntry<TKey, TValue> Current => _entry;
+        object IEnumerator.Current => Current;
+
+        public bool MoveNext()
+        {
+            while (_currentNode != null)
+            {
+                TNode node = _currentNode;
+
+                TNode? first = _reverse ? node.Right : node.Left;
+                TNode? second = _reverse ? node.Left : node.Right;
+
+                if (_prevNode == node.Parent)
+                {
+                    if (_strategy == TraversalStrategy.PreOrder)
+                    {
+                        _entry = newEntry(node);
+
+                        _prevNode = node;
+                        _currentNode = first ?? second ?? node.Parent;
+
+                        return true;
+                    }
+
+                    if (first != null)
+                    {
+                        _prevNode = node;
+                        _currentNode = first;
+                        continue;
+                    }
+
+                    if (_strategy == TraversalStrategy.InOrder)
+                    {
+                        _entry = newEntry(node);
+
+                        _prevNode = node;
+                        _currentNode = second ?? node.Parent;
+                        return true;
+                    }
+
+                    if (second == null)
+                    {
+                        _entry = newEntry(node);
+
+                        _prevNode = node;
+                        _currentNode = node.Parent;
+                        return true;
+                    }
+
+                    _prevNode = node;
+                    _currentNode = second;
+                    continue;
+                }
+
+                if (_prevNode == first)
+                {
+                    if (_strategy == TraversalStrategy.InOrder)
+                    {
+                        _entry = newEntry(node);
+
+                        _prevNode = node;
+                        _currentNode = second ?? node.Parent;
+                        return true;
+                    }
+
+                    if (second != null)
+                    {
+                        _prevNode = node;
+                        _currentNode = second;
+                        continue;
+                    }
+
+                    if (_strategy == TraversalStrategy.PostOrder)
+                    {
+                        _entry = newEntry(node);
+
+                        _prevNode = node;
+                        _currentNode = node.Parent;
+                        return true;
+                    }
+
+                    _prevNode = node;
+                    _currentNode = node.Parent;
+                    continue;
+                }
+
+                if (_strategy == TraversalStrategy.PostOrder)
+                {
+                    _entry = newEntry(node);
+
+                    _prevNode = node;
+                    _currentNode = node.Parent;
+                    return true;
+                }
+
+                _prevNode = node;
+                _currentNode = node.Parent;
+            }
+
+            return false;
+        }
+
+        public void Reset()
+        {
+            _currentNode = _root;
+            _prevNode = null;
+            _entry = default;
+        }
+
+
         public void Dispose()
         {
             // TODO release managed resources here
         }
+        public IEnumerator<TreeEntry<TKey, TValue>> GetEnumerator() => this;
+        IEnumerator IEnumerable.GetEnumerator() => this;
+        private TreeEntry<TKey, TValue> newEntry(TNode node) => new TreeEntry<TKey, TValue>(node.Key, node.Value, node.Height);
     }
-    
-    
-    private enum TraversalStrategy { InOrder, PreOrder, PostOrder, InOrderReverse, PreOrderReverse, PostOrderReverse }
-    
+
+
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
     {
-        throw new NotImplementedException();
+        return InOrder().Select(element => new KeyValuePair<TKey, TValue>(element.Key, element.Value)).GetEnumerator();
     }
     
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-
+    private enum TraversalStrategy { InOrder, PreOrder, PostOrder, InOrderReverse, PreOrderReverse, PostOrderReverse }
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
     public void Clear() { Root = null; Count = 0; }
     public bool Contains(KeyValuePair<TKey, TValue> item) => ContainsKey(item.Key);
-    public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex) => throw new NotImplementedException();
+    public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
+    {
+        if (array == null){
+            Console.WriteLine("arr null");
+            return ;
+        }
+        if (arrayIndex < 0 || arrayIndex > array.Length) {
+            Console.WriteLine("idx problem or idx in out of range");
+            return ;
+        }
+        if (array.Length - arrayIndex < Count) {
+            Console.WriteLine("arr low");
+            return ;
+        }
+
+        foreach (var entry in InOrder())
+        {
+            array[arrayIndex++] = new KeyValuePair<TKey, TValue>(entry.Key, entry.Value);
+        }
+    }
+
     public bool Remove(KeyValuePair<TKey, TValue> item) => Remove(item.Key);
 }
