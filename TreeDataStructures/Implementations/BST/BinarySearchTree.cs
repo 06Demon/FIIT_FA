@@ -2,9 +2,7 @@
 
 namespace TreeDataStructures.Implementations.BST;
 
-public class BinarySearchTree<TKey, TValue> :
- BinarySearchTreeBase<TKey, TValue, BstNode<TKey, TValue>>
-    where TKey : IComparable<TKey>
+public class BinarySearchTree<TKey, TValue> : BinarySearchTreeBase<TKey, TValue, BstNode<TKey, TValue>>
 {
     public BinarySearchTree() : base(Comparer<TKey>.Default) { }
 
