@@ -282,7 +282,6 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
     {
         private readonly TNode? _root;
         private readonly TraversalStrategy _strategy;
-        private readonly bool _reverse;
         private TNode? _currentNode;
         private TNode? _prevNode;
         private TreeEntry<TKey, TValue> _entry;
@@ -294,31 +293,6 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
             _currentNode = _root;
             _prevNode = null;
             _entry = default;
-
-            switch (_strategy)
-            {
-                case TraversalStrategy.InOrder:
-                    _reverse = false;
-                    break;
-                case TraversalStrategy.InOrderReverse:
-                    _reverse = true;
-                    break;
-                case TraversalStrategy.PreOrder:
-                    _reverse = false;
-                    break;
-                case TraversalStrategy.PreOrderReverse:
-                    _reverse = true;
-                    break;
-                case TraversalStrategy.PostOrder:
-                    _reverse = false;
-                    break;
-                case TraversalStrategy.PostOrderReverse:
-                    _reverse = true;
-                    break;
-                default:
-                    _reverse = false;
-                    break;
-            }
         }
 
         public TreeEntry<TKey, TValue> Current => _entry;
@@ -330,12 +304,19 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
             {
                 TNode node = _currentNode;
 
-                TNode? first = _reverse ? node.Right : node.Left;
-                TNode? second = _reverse ? node.Left : node.Right;
+                TNode? first = node.Left;
+                TNode? second = node.Right;
+
+                if (_strategy == TraversalStrategy.PostOrderReverse || _strategy == TraversalStrategy.PreOrderReverse || _strategy == TraversalStrategy.InOrderReverse)
+                {
+                    first = node.Right;
+                    second = node.Left;
+                }
+                
 
                 if (_prevNode == node.Parent)
                 {
-                    if (_strategy == TraversalStrategy.PreOrder)
+                    if (_strategy == TraversalStrategy.PostOrderReverse || _strategy == TraversalStrategy.PreOrder)
                     {
                         _entry = newEntry(node);
 
@@ -352,7 +333,7 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
                         continue;
                     }
 
-                    if (_strategy == TraversalStrategy.InOrder)
+                    if (_strategy == TraversalStrategy.InOrder || _strategy == TraversalStrategy.InOrderReverse)
                     {
                         _entry = newEntry(node);
 
@@ -377,7 +358,7 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
 
                 if (_prevNode == first)
                 {
-                    if (_strategy == TraversalStrategy.InOrder)
+                    if (_strategy == TraversalStrategy.InOrder || _strategy == TraversalStrategy.InOrderReverse)
                     {
                         _entry = newEntry(node);
 
@@ -393,7 +374,7 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
                         continue;
                     }
 
-                    if (_strategy == TraversalStrategy.PostOrder)
+                    if (_strategy == TraversalStrategy.PreOrderReverse || _strategy == TraversalStrategy.PostOrder)
                     {
                         _entry = newEntry(node);
 
@@ -407,7 +388,7 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
                     continue;
                 }
 
-                if (_strategy == TraversalStrategy.PostOrder)
+                if (_strategy == TraversalStrategy.PreOrderReverse || _strategy == TraversalStrategy.PostOrder)
                 {
                     _entry = newEntry(node);
 
@@ -454,17 +435,14 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
     public bool Contains(KeyValuePair<TKey, TValue> item) => ContainsKey(item.Key);
     public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
     {
-        if (array == null){
-            Console.WriteLine("arr null");
-            return ;
+        if (array == null)
+        {
+            throw new ArgumentNullException(nameof(array));
         }
-        if (arrayIndex < 0 || arrayIndex > array.Length) {
-            Console.WriteLine("idx problem or idx in out of range");
-            return ;
-        }
-        if (array.Length - arrayIndex < Count) {
-            Console.WriteLine("arr low");
-            return ;
+
+        if (arrayIndex < 0 || arrayIndex > array.Length)
+        {
+            throw new ArgumentException("Не достатоно места в массиве.");
         }
 
         foreach (var entry in InOrder())
@@ -475,3 +453,5 @@ public abstract class BinarySearchTreeBase<TKey, TValue, TNode>(IComparer<TKey>?
 
     public bool Remove(KeyValuePair<TKey, TValue> item) => Remove(item.Key);
 }
+
+// dotnet test --filter "Category=BST"
