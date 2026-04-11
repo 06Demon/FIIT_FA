@@ -13,13 +13,28 @@ public class SplayTree<TKey, TValue> : BinarySearchTree<TKey, TValue>
         Splay(newNode);
     }
 
-    protected override void OnNodeRemoved(BstNode<TKey, TValue>? parent, BstNode<TKey, TValue>? child)
+    public override bool Remove(TKey key)
     {
-        var splaying = parent ?? child;
-        if (splaying != null)
+        var node = FindNode(key);
+        if (node == null) return false;
+        Splay(node);
+        var left = node.Left;
+        var right = node.Right;
+        if (left != null) left.Parent = null;
+        if (right != null) right.Parent = null;
+        if (left == null) Root = right;
+        else if (right == null) Root = left;
+        else
         {
-            Splay(splaying);
+            var max = left;
+            while (max.Right != null) max = max.Right;
+            Splay(max);
+            max.Right = right;
+            right.Parent = max;
+            Root = max;
         }
+        Count--;
+        return true;
     }
 
     public override bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value)
